@@ -22,6 +22,7 @@ from ibkr_options_algo.services.screen import run_screen
 from ibkr_options_algo.sources.nasdaq import NasdaqClient
 from ibkr_options_algo.storage import OutputStore
 from tests.fake_ib import FakeIB, FakeWorld, risk_world
+from tests.fake_nasdaq import FakeNasdaq
 
 
 def read(path: Path) -> list[dict[str, str]]:
@@ -208,6 +209,26 @@ def seed_open_order_log(store: OutputStore) -> None:
             30_000.0,
         )
     )
+
+
+def test_failed_earnings_days_reject_stocks_but_not_etfs(
+    cfg: AppConfig,
+    connect: Connector,
+    store: OutputStore,
+    earnings: EarningsCalendar,
+    nasdaq_client: NasdaqClient,
+    nasdaq: FakeNasdaq,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    risk = cfg.risk.model_copy(update={"max_positions": 20, "max_trade_pct": 100})
+    cfg = cfg.model_copy(update={"risk": risk})
+    nasdaq.down = True
+    run_screen(cfg, connect, store)
+    run_pick(cfg, connect, store, earnings)
+    run(cfg, connect, store, earnings, nasdaq_client)
+    passed = [line for line in caplog.text.splitlines() if "PASSED" in line]
+    assert passed and all("SPY" in line for line in passed)
+    assert "HOOD cash_secured_put: REJECTED - earnings unknown" in caplog.text
 
 
 def test_small_cap_strangle_rejected(

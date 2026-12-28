@@ -24,6 +24,7 @@ from ibkr_options_algo.risk import (
     require_paper_account,
     required_capital,
     spread_reasons,
+    unchecked_earnings_reasons,
     within_earnings_buffer,
 )
 from tests.conftest import quote
@@ -227,3 +228,20 @@ def test_regular_trading_hours(when: datetime, expected: bool) -> None:
 def test_stale_proposals_file() -> None:
     assert not is_stale_proposals_file("proposed_trades_20261120_1404.csv", TODAY)
     assert is_stale_proposals_file("proposed_trades_20261119_1404.csv", TODAY)
+
+
+@pytest.mark.parametrize(
+    ("failed", "is_etf", "block", "rejected"),
+    [
+        ([], False, True, False),
+        (["2026-12-10"], False, True, True),  # before expiration
+        (["2026-12-18"], False, True, True),  # on expiration day
+        (["2026-12-21"], False, True, False),  # after expiration: irrelevant
+        (["2026-12-10"], True, True, False),  # ETFs don't report earnings
+        (["2026-12-10"], False, False, False),  # only the 7-day buffer applies
+        (["2026-11-27"], False, False, True),  # last day of the buffer
+    ],
+)
+def test_unchecked_earnings(failed: list[str], is_etf: bool, block: bool, rejected: bool) -> None:
+    reasons = unchecked_earnings_reasons(failed, "20261218", is_etf, date(2026, 11, 20), 7, block)
+    assert bool(reasons) is rejected

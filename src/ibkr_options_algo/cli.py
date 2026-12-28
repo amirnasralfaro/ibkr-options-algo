@@ -13,7 +13,7 @@ from pathlib import Path
 from ibkr_options_algo import __version__
 from ibkr_options_algo.config import DEFAULT_CONFIG_PATH, AppConfig, load_config
 from ibkr_options_algo.earnings import EarningsCalendar
-from ibkr_options_algo.errors import AlgoError
+from ibkr_options_algo.errors import AlgoError, NoResultsError
 from ibkr_options_algo.ibkr.connection import (
     Connector,
     IBFactory,
@@ -103,11 +103,19 @@ def cmd_earnings(app: App, args: argparse.Namespace) -> None:
 
 
 def cmd_run_all(app: App, args: argparse.Namespace) -> None:
-    """check -> screen -> pick -> orders -> report, stopping at the first failure."""
+    """check -> screen -> pick -> orders -> report, stopping at the first failure.
+
+    A day with no trade ideas isn't a failure: orders are skipped (so an earlier proposals file
+    is never traded) and the report still covers open positions.
+    """
     cmd_check(app, args)
     cmd_screen(app, args)
-    cmd_pick(app, args)
-    cmd_orders(app, args)
+    try:
+        cmd_pick(app, args)
+    except NoResultsError as exc:
+        log.warning(f"{exc} Skipping orders.")
+    else:
+        cmd_orders(app, args)
     cmd_report(app, args)
 
 

@@ -6,7 +6,7 @@ Dry run by default: without ``live=True`` nothing is sent, the decisions are onl
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
@@ -30,6 +30,7 @@ from ibkr_options_algo.risk import (
     require_paper_account,
     required_capital,
     spread_reasons,
+    unchecked_earnings_reasons,
 )
 from ibkr_options_algo.services.account import load_account_state
 from ibkr_options_algo.storage import OutputStore
@@ -56,11 +57,20 @@ def check_trade(
     used: float,
     market_cap: MarketCapLookup,
     today: date,
+    failed_earnings_days: Sequence[str] = (),
 ) -> TradeDecision:
     """Run every risk check on one idea, re-pricing its legs right now."""
     rc = cfg.risk
     reasons = earnings_reasons(
         earnings, idea.expiration, today, rc.earnings_buffer_days, rc.block_earnings_before_expiry
+    )
+    reasons += unchecked_earnings_reasons(
+        failed_earnings_days,
+        idea.expiration,
+        idea.is_etf,
+        today,
+        rc.earnings_buffer_days,
+        rc.block_earnings_before_expiry,
     )
     if needs_large_cap_check(idea.strategy, idea.is_etf):
         reasons += large_cap_reasons(market_cap(idea.symbol), rc.large_cap_usd)
@@ -196,7 +206,15 @@ def run_orders(
             for idea in ideas_by_priority(proposals, symbol, rc.strategy_priority):
                 name = f"{symbol} {idea.strategy.value}"
                 decision = check_trade(
-                    ib, cfg, idea, lookup.dates.get(symbol), net_liq, used, market_cap, today
+                    ib,
+                    cfg,
+                    idea,
+                    lookup.dates.get(symbol),
+                    net_liq,
+                    used,
+                    market_cap,
+                    today,
+                    lookup.failed_days,
                 )
                 if not decision.passed:
                     log.info(f"{name}: REJECTED - {'; '.join(decision.reasons)}")

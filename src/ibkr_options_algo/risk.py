@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from ibkr_options_algo.calculations import CONTRACT_MULTIPLIER, EXPIRATION_FORMAT
 from ibkr_options_algo.errors import LiveAccountError
@@ -56,6 +56,34 @@ def earnings_reasons(
     if block_before_expiry and earnings.strftime(EXPIRATION_FORMAT) <= expiration:
         return [f"earnings {earnings} before expiration {expiration}"]
     return []
+
+
+def unchecked_earnings_reasons(
+    failed_days: Iterable[str],
+    expiration: str,
+    is_etf: bool,
+    today: date,
+    buffer_days: int,
+    block_before_expiry: bool,
+) -> list[str]:
+    """Fails when a day the earnings rules depend on couldn't be downloaded.
+
+    A missing day means "unknown", not "no earnings". ``failed_days`` are ISO dates. Failed days
+    after the last one that matters are ignored, and so are ETFs, which don't report earnings.
+    """
+    if is_etf:
+        return []
+    last_day = (today + timedelta(days=buffer_days)).strftime(EXPIRATION_FORMAT)
+    if block_before_expiry:
+        last_day = max(last_day, expiration)
+    unchecked = [
+        day
+        for day in sorted(failed_days)
+        if date.fromisoformat(day).strftime(EXPIRATION_FORMAT) <= last_day
+    ]
+    if not unchecked:
+        return []
+    return [f"earnings unknown: {len(unchecked)} calendar day(s) missing, first {unchecked[0]}"]
 
 
 def within_earnings_buffer(earnings: date | None, today: date, buffer_days: int) -> bool:

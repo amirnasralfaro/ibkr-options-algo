@@ -8,6 +8,7 @@ import pytest
 
 from ibkr_options_algo import cli
 from ibkr_options_algo.config import AppConfig
+from ibkr_options_algo.errors import NoResultsError
 from tests.conftest import REPO_ROOT
 from tests.fake_ib import FakeIB, FakeWorld
 
@@ -34,6 +35,26 @@ def test_cli_full_run_is_dry_by_default(
     assert cli.main(["run-all", "--config", str(cli_config)], ib_factory=FakeIB) == 0
     out = capsys.readouterr().out
     assert "DRY RUN: nothing will be sent" in out
+    assert "DAILY REPORT" in out
+    assert world.placed == []
+
+
+def test_cli_full_run_without_ideas_skips_orders_but_reports(
+    cli_config: Path,
+    world: FakeWorld,
+    nasdaq: object,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    def no_ideas(*_args: object) -> None:
+        raise NoResultsError("No trade ideas built.")
+
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    monkeypatch.setattr(cli, "run_pick", no_ideas)
+    assert cli.main(["run-all", "--live", "--config", str(cli_config)], ib_factory=FakeIB) == 0
+    out = capsys.readouterr().out
+    assert "Skipping orders" in out
+    assert "LIVE MODE" not in out
     assert "DAILY REPORT" in out
     assert world.placed == []
 

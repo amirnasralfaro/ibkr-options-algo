@@ -72,7 +72,7 @@ Run from the repo folder (it reads `config.toml` there; pass `--config PATH` oth
 | `ibkr-algo orders` | **Dry run**: shows what would be ordered and why other ideas were rejected. |
 | `ibkr-algo orders --live` | Same checks, then sends the orders to the paper account. |
 | `ibkr-algo report` | Daily Greeks & P&L report. Read-only. |
-| `ibkr-algo run-all [--live]` | `check`, `screen`, `pick`, `orders`, `report` in order; stops at the first failure. |
+| `ibkr-algo run-all [--live]` | `check`, `screen`, `pick`, `orders`, `report` in order; stops at the first failure. With no trade ideas it skips `orders` and still writes the report. |
 | `ibkr-algo chain AAPL` | Dumps one stock's 20–50 day option chain with Greeks to CSV. |
 | `ibkr-algo earnings NVDA AAPL` | Next earnings dates from Nasdaq. |
 
@@ -92,7 +92,7 @@ All live in `config.toml` (see [Configuration](#configuration)).
 | Max capital per trade | 10% of account value |
 | Max capital across all trades | 50% of account value (margin + cash-secured put collateral + pending orders) |
 | Max stocks with positions/orders | 5 (one trade per stock) |
-| Earnings | None within 7 days, and none before the option's expiration |
+| Earnings | None within 7 days, and none before the option's expiration. Rejected if a calendar day in that period couldn't be downloaded (ETFs exempt) |
 | Strangles / straddles | Only on ETFs or companies with market cap ≥ $10B |
 | Bid-ask spread | Every leg ≤ 15% of mid, re-checked at order time |
 | Stale data | Only trades from a proposals file created today |
