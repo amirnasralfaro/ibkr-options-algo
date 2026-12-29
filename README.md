@@ -1,6 +1,6 @@
 # IBKR Options Premium-Selling Algo
 
-[![CI](https://github.com/sling54/ibkr-options-algo/actions/workflows/ci.yml/badge.svg)](https://github.com/sling54/ibkr-options-algo/actions/workflows/ci.yml)
+[![CI](https://github.com/amirnasralfaro/ibkr-options-algo/actions/workflows/ci.yml/badge.svg)](https://github.com/amirnasralfaro/ibkr-options-algo/actions/workflows/ci.yml)
 
 An automated options pipeline for an **Interactive Brokers paper account**, built on
 [`ib_async`](https://github.com/ib-api-reloaded/ib_async).
